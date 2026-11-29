@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Manager 360</title>
+<style>
+:root{font-family:Segoe UI,Arial;color:#172033;background:#f3f6fb}*{box-sizing:border-box}
+body{margin:0}.top{background:#17365d;color:white;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}
+main{max-width:1200px;margin:26px auto;padding:0 20px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:18px;box-shadow:0 2px 8px #13294b0a}
+.num{font-size:30px;font-weight:700;margin-top:8px}.layout{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-top:18px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0 12px;font:inherit}
+button{background:#1d5fa7;color:white;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}
+button.secondary{background:#e8eef6;color:#17365d}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1;font-size:14px}
+.small{color:#64748b;font-size:13px}.pill{padding:4px 8px;border-radius:20px;background:#e8eef6;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+</style></head>
+<body><header class="top"><div><b>IT MANAGER 360</b><div class="small" style="color:#d8e5f5">Zarządzanie operacyjne działem IT</div></div><span>Panel zespołu IT</span></header>
+<main><section class="grid">
+<div class="card">Wszystkie zadania<div class="num" id="total">–</div></div>
+<div class="card">W realizacji<div class="num" id="active">–</div></div>
+<div class="card">Zakończone<div class="num" id="completed">–</div></div>
+<div class="card">Po terminie<div class="num" id="overdue">–</div></div>
+</section>
+<section class="layout"><div class="card"><h3>Dodaj zadanie</h3>
+<label>Tytuł</label><input id="title" placeholder="Np. Aktualizacja serwera plików">
+<label>Osoba odpowiedzialna</label><input id="assignee" placeholder="Imię i nazwisko">
+<label>Priorytet</label><select id="priority"><option>Krytyczny</option><option>Wysoki</option><option selected>Średni</option><option>Niski</option></select>
+<label>Termin</label><input id="due" type="date">
+<label>Opis</label><textarea id="desc" rows="3"></textarea>
+<label>Token administratora (MVP)</label><input id="token" type="password" placeholder="Token skonfigurowany na serwerze">
+<button onclick="addTask()">Utwórz zadanie</button><p class="small" id="msg">Tworzenie i edycja zadań wymaga tokenu administratora.</p>
+</div><div class="card"><h3>Rejestr zadań</h3><div style="overflow:auto"><table><thead><tr><th>Zadanie</th><th>Wykonawca</th><th>Priorytet</th><th>Status</th><th>Termin</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div></section>
+<p class="small">Wersja demonstracyjna 0.1.0 • Nie przeznaczona do danych produkcyjnych.</p></main>
+<script>
+async function load(){try{let [t,s]=await Promise.all([fetch('/api/tasks').then(r=>r.json()),fetch('/api/stats').then(r=>r.json())]);
+['total','active','completed','overdue'].forEach(k=>document.getElementById(k).textContent=s[k]);
+document.getElementById('rows').innerHTML=t.map(x=>`<tr><td><b>${esc(x.title)}</b><div class="small">${esc(x.description||'')}</div></td><td>${esc(x.assignee||'—')}</td><td><span class="pill">${esc(x.priority)}</span></td><td><select onchange="status(${x.id},this.value)">${['Nowe','Przydzielone','W realizacji','Wstrzymane','Do weryfikacji','Do akceptacji','Zakończone','Anulowane'].map(v=>`<option ${v===x.status?'selected':''}>${v}</option>`).join('')}</select></td><td>${esc(x.due_date||'—')}</td><td><button class="secondary" onclick="removeTask(${x.id})">Usuń</button></td></tr>`).join('')||'<tr><td colspan="6">Brak zadań</td></tr>';
+}catch(e){document.getElementById('msg').textContent='Brak połączenia z serwerem.'}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function addTask(){const el=id=>document.getElementById(id);let token=el('token').value;let r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':token},body:JSON.stringify({title:el('title').value,assignee:el('assignee').value,priority:el('priority').value,due_date:el('due').value,description:el('desc').value})});el('msg').textContent=r.ok?'Zadanie utworzone.':'Nie udało się utworzyć zadania – sprawdź token i dane.';if(r.ok){el('title').value='';el('desc').value='';load()}}
+async function status(id,value){let r=await fetch('/api/tasks/'+id,{method:'PATCH',headers:{'Content-Type':'application/json','X-Admin-Token':document.getElementById('token').value},body:JSON.stringify({status:value})});if(!r.ok)alert('Brak uprawnień lub błąd aktualizacji');load()}
+async function removeTask(id){if(!confirm('Usunąć zadanie?'))return;let r=await fetch('/api/tasks/'+id,{method:'DELETE',headers:{'X-Admin-Token':document.getElementById('token').value}});if(!r.ok)alert('Brak uprawnień lub błąd usuwania');load()}
+load();setInterval(load,30000);
+</script></body></html>

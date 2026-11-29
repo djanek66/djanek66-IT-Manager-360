@@ -1,0 +1,2 @@
+IT Manager 360 MVP package 0.1.0
+Windows client installer is built on Windows using Inno Setup 6.
