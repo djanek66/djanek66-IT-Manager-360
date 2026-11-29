@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Inno Setup 6
         shell: pwsh
@@ -33,7 +33,7 @@ jobs:
           if (!(Test-Path $exe)) { throw "Nie utworzono pliku EXE." }
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ITManager360ClientSetup-Windows-x64
           path: installer/Output/ITManager360ClientSetup.exe
