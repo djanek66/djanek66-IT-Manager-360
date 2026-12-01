@@ -1,0 +1,49 @@
+name: Build IT Manager 360 full package
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "server/**"
+      - "client/**"
+      - "installer/**"
+      - "scripts/**"
+      - "database/**"
+      - "README_PL.md"
+      - ".github/workflows/build-full-package.yml"
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Build Thin Client installer
+        shell: pwsh
+        run: |
+          $iss = Join-Path $env:GITHUB_WORKSPACE "installer\ITManager360Client.iss"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          if (!(Test-Path $iscc)) { throw "Nie znaleziono ISCC.exe." }
+          & $iscc $iss
+          if ($LASTEXITCODE -ne 0) { throw "Kompilacja klienta nie powiodła się." }
+          if (!(Test-Path "installer\Output\ITManager360ClientSetup.exe")) { throw "Brak pliku EXE." }
+      - name: Package server, SQL scripts and client sources
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "ITManager360-Full-SQL"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          foreach ($item in @("server","client","installer","scripts","database","README_PL.md")) {
+            Copy-Item $item $stage -Recurse -Force
+          }
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath "ITManager360-Full-SQL-Source.zip" -Force
+      - name: Upload full build artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ITManager360-Full-Windows-Package
+          path: |
+            installer/Output/ITManager360ClientSetup.exe
+            ITManager360-Full-SQL-Source.zip
+          if-no-files-found: error
+          retention-days: 30
